@@ -15,9 +15,10 @@ export function leer(t) {
     sal: a[4] ? a[4].split(';').map(x => { const b = x.split(','); return b[1] === 'c' ? { n: N(b[0]), cae: N(b[2]), por: N(b[3]) } : { n: N(b[0]), a: N(b[2]), s: N(b[3]), dano: Math.min(60, N(b[4]) || 0), emp: Math.min(40, N(b[5]) || 0), esc: Math.min(60, N(b[6]) || 0), ang: N(b[7]) || 0, dir: N(b[8]) < 0 ? -1 : 1, mov: MOV[N(b[9])] || '', mega: b[10] === '1' }; }) : [] };
 }
 /* humanos(): lugares que tienen estudiante según el reparto de la sala */
-export function crearRed({ arena, yo, humanos, oir, guardar, ahora = () => performance.now(), alEntrar = () => {}, alSalir = () => {} }) {
+export function crearRed({ arena, yo, humanos, oir, guardar, ahora = () => performance.now(), alEntrar = () => {}, alSalir = () => {}, alMarcar = () => {} }) {
   let m = null, n = -1, desde = 0, seq = Date.now() % 1e9, envio = -1e9, vuelo = 0, latido = ahora(), txt = ''; const llego = new Map(), P = new Map(), eco = [];
-  const cerrar = oir(String(arena), (r, d) => { if (r === '/') { if (d && typeof d === 'object') Object.entries(d).forEach(([s, t]) => t && llego.set(N(s), t)); } else { const s = N(r.slice(1)); if (Number.isInteger(s) && d) llego.set(s, d); } });
+  const marca = (c, t) => { const k = /^L(\d)$/.exec(c); if (k && t) alMarcar(N(k[1]), t); return !!k; };      /* L<lugar>: avisos del reloj de la arena */
+  const cerrar = oir(String(arena), (r, d) => { if (r === '/') { if (d && typeof d === 'object') Object.entries(d).forEach(([s, t]) => { if (!marca(s, t) && t) llego.set(N(s), t); }); alMarcar(-1); } else if (!marca(r.slice(1), d)) { const s = N(r.slice(1)); if (Number.isInteger(s) && d) llego.set(s, d); } });
   const presente = s => s === yo || (P.has(s) && P.get(s).vivo);
   function aplica(d, p) {
     if (!m || d.n !== n) return;
@@ -31,7 +32,7 @@ export function crearRed({ arena, yo, humanos, oir, guardar, ahora = () => perfo
       const q = m.de(g.s); if (!q) continue; if (q.mio) m.recibe(q, { de: g.a, ...g }); else if (g.a !== yo) m.ev.push({ k: 'golpe', s: g.s, de: g.a, x: q.x, y: q.y + 0.95, v: g.emp + g.esc * q.dano / 100, dano: g.dano, mov: g.mov, mega: g.mega, dir: g.dir }); }
   }
   return {
-    presente, get gente() { return [...P].filter(([, p]) => p.vivo).map(([s]) => s); },
+    presente, marcar: t => guardar(arena + '/L' + yo, t), get gente() { return [...P].filter(([, p]) => p.vivo).map(([s]) => s); },
     /* cada asalto trae su pelea; los golpes se numeran por la hora para que recargar la página no repita números */
     pelea(p, asalto) { m = p; n = asalto; desde = ahora(); eco.length = 0; txt = ''; m.n = Math.floor(m.t * 1000) + 1; m.u.forEach(q => { q.mio = q.s === yo; q.bot = q.s !== yo && !humanos().has(q.s); q.lejos = undefined; }); P.forEach(q => { q.visto = 0; }); },
     tic(dt) {

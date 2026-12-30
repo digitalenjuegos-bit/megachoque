@@ -19,7 +19,7 @@ import { prefs, alCambiar, abrirAjustes, ajustesAbiertos, teclas, rotulo } from 
 import { LUCHADORES, luchador, crearPelea, puntosDe, azarDe, PASO, MEGA, ESCENARIOS } from './pelea.js';
 import { crearIA } from './ia.js';
 import { crearRed } from './red.js';
-import { leerLugar, arena, puestos, TONOS } from './arenas.js';
+import { leerLugar, arena, puestos, TONOS, horario, escribirMarca, leerMarca } from './arenas.js';
 import { crearEscena } from './escena.js';
 
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -43,7 +43,7 @@ requestAnimationFrame(cuadroPortada);
 
 /* ══════════ Inicio (la base) y sala ══════════ */
 const sesion = await iniciarEvaluacion({ raiz: $('inicio'),
-  reglasExtra: 'Cada asalto empieza con preguntas y sigue con una pelea corta. Acertar carga tu Megachoque, el golpe más fuerte. Si te lanzan fuera del escenario, regresas enseguida: nadie queda eliminado y nunca pierdes preguntas.',
+  reglasExtra: 'Cada asalto empieza con una pregunta y enseguida peleas; a veces llega otra a media pelea. En la sala, todos tienen 15 segundos para responder y pelean a la vez; si no alcanzas, esa pregunta te vuelve a salir. Acertar carga tu Megachoque, el golpe más fuerte. Si te lanzan fuera del escenario, regresas enseguida: nadie queda eliminado y nunca pierdes preguntas.',
   alAbrirDocente: () => { estabaEnPausa = pausado; pausado = true; }, alCerrarDocente: () => { pausado = estabaEnPausa; ultimo = performance.now(); } });
 if (!sesion.tarea) oirSala({ ada: sesion.examen.codigo, curso: sesion.estudiante.curso, prueba: sesion.prueba }).catch(() => {});
 const N = sesion.preguntas.length, previo = sesion.estadoGuardado, quien = luchador(previo && previo.personaje || elegido).id;
@@ -51,7 +51,7 @@ const sala = sesion.tarea ? null : await entrarSala({ sesion, personaje: quien }
 await Promise.race([escenaLista, new Promise(r => setTimeout(r, 15000))]);
 const respondidas = new Set(sesion.respondidas.map(a => a.pos)), aj = sesion.ajustes, POR = Number(aj.porasalto) || (N > 10 ? 2 : 1), DURA = Number(aj.asalto) || 45, R = Math.max(1, Math.ceil(N / POR)), NIVEL = { suave: 0, normal: 1, dificil: 2 }[aj.rivales] ?? 1;
 /* Reloj común de la sala: preguntas, pelea y resultado, igual para todos los equipos */
-const LEE = POR > 1 ? 42 : 26, SALE = 6, CICLO = LEE + DURA + SALE;
+const LIMITE = 15, LEE = LIMITE + 1 /* segundos para responder, iguales para todos: ver horario() en arenas.js */, SALE = 6, CICLO = LEE + DURA + SALE;
 const llave = comun ? 'S' + sala.id : previo && previo.llave && previo.llave[0] === 'P' ? previo.llave : 'P' + Math.random().toString(36).slice(2, 10);
 let st = Object.assign({ personaje: quien, puntos: 0, combate: 0, racha: 0, mejor: 0, kos: 0, caidas: 0, ganados: 0, peleas: 0, tiempoMs: 0, asalto: 0, rn: -1, rq: 0, carga: 0, contado: -1, final: false, dejo: false }, previo || {});
 if (st.llave !== llave || st.N !== N || st.POR !== POR) Object.assign(st, { puntos: comun ? 0 : st.puntos, combate: comun ? 0 : st.combate, asalto: 0, rn: -1, rq: 0, carga: 0, contado: -1, final: false, dejo: false, llegada: 0 }); Object.assign(st, { llave, N, POR }); if (!E3) st.dejo = true;   /* sin gráficos 3D, se responde igual */
@@ -86,19 +86,26 @@ let menuA = false;
 /* ══════════ Preguntas ══════════ */
 /* Quien venía peleando no responde sin querer: la tarjeta ignora clics, toques y teclas un instante */
 const LEER = 800; let quietaT = 0, toco = 0; addEventListener('pointerdown', () => { toco = performance.now(); }, true); const quieta = ms => { card.classList.add('quieta'); clearTimeout(quietaT); quietaT = setTimeout(() => card.classList.remove('quieta'), ms); };
-const pendientes = () => (final() ? quedan() : Math.min(quedan(), POR - (st.rn === asal ? st.rq : 0)));
+/* Una sola pregunta antes de pelear; si el asalto lleva otra, llega a media pelea, junto con el choque económico */
+const MEDIA = 0.4, tocan = () => fase === 'lee' || (fase === 'pelea' && m && m.t < DURA * MEDIA) ? 1 : POR;
+/* en la sala, una por turno; la que se quedó sin responder a tiempo vuelve al final y nunca se pierde */
+const pendientes = () => (final() ? quedan() : comun ? (turno >= 0 && st.turno !== turno ? Math.min(quedan(), 1) : 0) : Math.min(quedan(), Math.max(0, tocan() - (st.rn === asal ? st.rq : 0))));
 function abrirPregunta() {
-  if (abierta() || terminado || cerrada || enCuenta) return; const p = sesion.preguntas.find(x => !respondidas.has(x.pos)); if (!p) return;
-  tec.clear(); seguir = null; card.textContent = ''; nota = performance.now(); const ops = el('div', 'mc-ops'), carga = !final();
+  if (abierta() || terminado || cerrada || enCuenta) return; const faltan = sesion.preguntas.filter(x => !respondidas.has(x.pos)), p = faltan.find(x => !(st.luego || []).includes(x.pos)) || faltan[0]; if (!p) return;
+  tec.clear(); seguir = null; card.textContent = ''; nota = performance.now(); const ops = el('div', 'mc-ops'), carga = !final(), veloz = vel.reloj(p.pos); abre = p.pos; limite = comun && carga ? el('span', 'mc-lim') : null; if (limite) veloz.hidden = true;
   botones = p.options.map((o, i) => { const b = el('button', 'mc-op'); b.type = 'button'; b.append(el('b', null, 'ABCD'[i]), el('span', null, o)); b.addEventListener('click', e => { if (e.isTrusted && (performance.now() - nota < LEER || (e.detail > 0 && toco < nota + LEER))) return; responder(p, i); }); ops.append(b); return b; });
-  card.append(vel.reloj(p.pos), el('h2', null, (carga ? 'ASALTO ' + (asal + 1) + ' · ' : '') + 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'mc-q', p.q), ops); capa.classList.toggle('vivo', fase === 'pelea'); capa.hidden = false; card.classList.remove('resp'); card.scrollTop = 0; quieta(LEER);
+  card.append(limite || '', veloz, el('h2', null, (carga ? (fase === 'pelea' ? 'A MEDIA PELEA · ' : 'ASALTO ' + (asal + 1) + ' · ') : '') + 'PREGUNTA ' + (respondidas.size + 1) + ' DE ' + N), el('p', 'mc-q', p.q), ops); capa.classList.toggle('vivo', comun && fase === 'pelea'); capa.hidden = false; card.classList.remove('resp'); card.scrollTop = 0; quieta(LEER);
 }
 function responder(p, i) {
   if (cerrada || terminado || respondidas.has(p.pos)) return; const r = vel.contar(() => sesion.responder(p.pos, i)), pelea = !final(); respondidas.add(p.pos); st.racha = r.ok ? st.racha + 1 : 0; st.mejor = Math.max(st.mejor || 0, st.racha); (r.ok ? sonar.acierto : sonar.fallo)();
-  if (r.ok) st.puntos += ACIERTO; if (pelea) { if (st.rn !== asal) Object.assign(st, { rn: asal, rq: 0, carga: 0 }); st.rq++; if (r.ok) { st.carga = Math.min(MEGA, st.carga + Math.ceil(MEGA / POR)); const q = yo(); if (q) { q.carga = Math.max(q.carga, st.carga); q.brio = 1 + 0.04 * Math.min(3, st.racha); } } }
+  if (r.ok) st.puntos += ACIERTO; if (pelea) { if (comun) st.turno = turno; if (st.rn !== asal) Object.assign(st, { rn: asal, rq: 0, carga: 0 }); st.rq++; if (r.ok) { st.carga = MEGA; const q = yo(); if (q) { q.carga = Math.max(q.carga, st.carga); q.brio = 1 + 0.04 * Math.min(3, st.racha); } } }
   botones.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); });
-  card.append(el('p', 'mc-fb' + (r.ok ? '' : ' bad'), r.ok ? '¡Correcto!' + (pelea ? (st.carga >= MEGA ? ' Tu Megachoque está listo: úsalo con ' + (tocable() ? 'el botón MEGA' : rotulo('mega')) + '.' : ' Tu Megachoque está a la mitad.') : '') : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.' + (pelea ? ' Carga tu Megachoque dando golpes.' : ''))); if (r.explicacion) card.append(el('p', 'mc-exp', r.explicacion.replace(/\*\*/g, '')));
-  guardar(); hud(); const fila = el('div', 'ev-row mc-sigue'), mas = pendientes() > 0; seguir = el('button', 'ev-btn verde', mas ? 'SIGUIENTE ▸' : final() ? 'VER MI RESULTADO ▸' : '¡A PELEAR! ▸'); seguir.type = 'button'; seguir.addEventListener('click', cerrarPregunta); fila.append(seguir); card.append(fila); { const s = seguir; setTimeout(() => { if (seguir === s && abierta()) s.focus({ preventScroll: true }); }, 1500); } card.classList.add('resp'); card.scrollTop = 0; quieta(450); botones = null; nota = performance.now();
+  card.append(el('p', 'mc-fb' + (r.ok ? '' : ' bad'), r.ok ? '¡Correcto!' + (pelea ? ' Tu Megachoque está listo: úsalo con ' + (tocable() ? 'el botón MEGA' : rotulo('mega')) + '.' : '') : 'No era esa. La correcta es la ' + 'ABCD'[r.correctaIdx] + '.' + (pelea ? ' Carga tu Megachoque dando golpes.' : ''))); if (r.explicacion) card.append(el('p', 'mc-exp', r.explicacion.replace(/\*\*/g, '')));
+  guardar(); hud(); const fila = el('div', 'ev-row mc-sigue'), mas = pendientes() > 0; seguir = el('button', 'ev-btn verde', mas ? 'SIGUIENTE ▸' : final() ? 'VER MI RESULTADO ▸' : fase === 'pelea' ? '¡A SEGUIR PELEANDO! ▸' : '¡A PELEAR! ▸'); seguir.type = 'button'; seguir.addEventListener('click', cerrarPregunta); fila.append(seguir); card.append(fila); { const s = seguir; setTimeout(() => { if (seguir === s && abierta()) s.focus({ preventScroll: true }); }, 1500); } card.classList.add('resp'); card.scrollTop = 0; quieta(450); botones = null; nota = performance.now();
+}
+let turno = -1, limite = null, abre = -1;   /* turno: qué pregunta de la sala está en curso; −1, ninguna */
+function seAcabo() {   /* pasaron los 15 segundos: la pelea sigue para todos */
+  if (!abierta() || !botones) return; botones = null; st.luego = [...(st.luego || []).filter(x => x !== abre), abre]; capa.hidden = true; tec.clear(); avisar('Se acabó el tiempo. Esa pregunta te vuelve a salir más adelante.', 3200); guardar();
 }
 function cerrarPregunta() { capa.hidden = true; seguir = null; tec.clear(); ultimo = performance.now(); if (pendientes() > 0) abrirPregunta(); else if (fase === 'pelea') { const q = yo(); if (q) q.inv = Math.max(q.inv, 1.5); } }
 
@@ -136,27 +143,36 @@ function contar() {   /* una sola vez por asalto, aunque se recargue la página 
 const vale = q => q.kos * 30 + q.hizo - q.caidas * 25, primero = () => m.u.slice().sort((a, b) => vale(b) - vale(a))[0];
 function entrar(f, n) {
   const antes = fase; if (f !== 'pelea' && antes === 'pelea' && asal >= 0) { fase = 'pelea'; contar(); } fase = f; faseT = 0; ultimoSeg = -1; tec.clear();
-  if (f === 'lee') { if (asal !== n || !m) armar(n); st.asalto = n; const E = ESCENARIOS[n % 3]; cartel('ASALTO ' + (n + 1) + ' DE ' + R, E.nombre.toUpperCase(), E.idea, 2300); if (E3) E3.libre(); guardar(); setTimeout(() => { if (fase === 'lee' && asal === n && !menuA && pendientes() > 0) abrirPregunta(); }, comun ? 900 : 2100); }
-  if (f === 'pelea') { if (asal !== n || !m) armar(n, comun ? hora() - n * CICLO - LEE : 0); m.u.forEach(q => { q.mira = false; }); st.asalto = n; cartel('', '¡CHOQUE!', '', 900); sonar.choque(); if (!abierta() && pendientes() > 0) abrirPregunta(); if (abierta() && !menuA) capa.classList.add('vivo'); }
+  if (f === 'lee') { if (comun && abierta()) cerrarPregunta(); if (asal !== n || !m) armar(n); st.asalto = n; const E = ESCENARIOS[n % 3]; cartel('ASALTO ' + (n + 1) + ' DE ' + R, E.nombre.toUpperCase(), E.idea, 2300); if (E3) E3.libre(); guardar(); setTimeout(() => { if (fase === 'lee' && asal === n && !menuA && pendientes() > 0) abrirPregunta(); }, comun ? 900 : 1400); }
+  if (f === 'pelea') { if (asal !== n || !m) armar(n, comun ? enPelea : 0); m.u.forEach(q => { q.mira = false; }); st.asalto = n; cartel('', '¡CHOQUE!', '', 900); sonar.choque(); if (!abierta() && pendientes() > 0) abrirPregunta(); if (comun && abierta() && !menuA) capa.classList.add('vivo'); }
   if (f === 'fin') { m.u.forEach(q => { q.mira = true; }); const g = primero(), q = yo(), L = m.u.slice().sort((a, b) => vale(b) - vale(a)); g.celebra = true; sonar.fin(); if (g === q) setTimeout(() => sonar.vence(), 500); cartel('ASALTO ' + (n + 1), g === q ? '¡GANASTE!' : nombreDe(g).toUpperCase() + ' GANA', 'Quedaste en el puesto ' + (L.indexOf(q) + 1) + ' con ' + q.kos + ' KO. Tienes ' + st.puntos + ' puntos.', 3800); }
   if (f === 'cierre') { st.final = st.final || !st.dejo; if (comun && !st.llegada && st.final) st.llegada = Math.max(1, Math.round(hora())); if (red) { red.cerrar(); red = null; } if (!menuA && abierta() && !botones) { /* deja leer la explicación */ } else if (quedan()) avisar('Ahora responde lo que te falta: ' + quedan()); guardar(); }
 }
 const hora = () => (sala.hora() - sala.inicio) / 1000;
+/* avisos de la arena: cuándo terminó de responder cada quien */
+const marcas = new Map(), espero = performance.now(); let empieza = 0, enPelea = 0, oido = false, porEnviar = false, reintento = 0;
+const miMarca = () => { let k = marcas.get(yoS()); if (!k) marcas.set(yoS(), k = { f: [], i: [] }); return k; };
+function alMarcar(s, t) { if (s < 0) { oido = true; return; } const d = leerMarca(sala.inicio, t); if (!d) return; if (s !== yoS()) { marcas.set(s, d); return; } const k = miMarca(); for (const c of ['f', 'i']) d[c].forEach((x, n) => { if (x > 0 && !(k[c][n] > 0)) k[c][n] = x; }); }
+function marcar(c, n, t) { const k = miMarca(); if (k[c][n] > 0) return; k[c][n] = t; porEnviar = true; }
+function enviarMarca() { if (!porEnviar || !red || performance.now() < reintento) return; porEnviar = false; red.marcar(escribirMarca(sala.inicio, miMarca())).catch(() => { porEnviar = true; reintento = performance.now() + 1000; }); }
+let tarde = 0;   /* quien respondió al filo lee la explicación hasta 3 s más, protegido */
 function avanzar(dt) {   /* decide la fase: en la sala manda el reloj común; en solitario, el ritmo del estudiante */
   if (final()) { if (fase !== 'cierre') { if (fase === 'pelea') contar(); entrar('cierre', asal); } return; }
-  if (comun) { const t = Math.max(0, hora()), n = Math.floor(t / CICLO), r = t - n * CICLO; if (n >= R) { if (fase === 'pelea') contar(); st.final = true; return; } const f = r < LEE ? 'lee' : r < LEE + DURA ? 'pelea' : 'fin'; if (f !== fase || n !== asal) { if (f === 'fin' && (asal !== n || !m)) { armar(n, DURA); st.contado = Math.max(st.contado, n); } entrar(f, n); } faseT = f === 'lee' ? r : f === 'pelea' ? r - LEE : r - LEE - DURA; return; }
+  if (comun) { if (!oido && performance.now() - espero < 5000) return;   /* al recargar, primero saber qué hora lleva la arena */
+    const H = horario(Math.max(0, hora()), { R, LEE, DURA, SALE, MEDIA, dos: n => POR > 1 && n * POR + 1 < N }, marcas, [yoS(), ...gente.keys()]), n = H.n, r = H.r, f = H.fase; empieza = H.sigue; if (f === 'pelea') enPelea = r; if (H.preg !== turno) { const antes = turno; turno = H.preg; if (antes >= 0) { if (f === 'pelea') marcar('i', antes, antes % 2 ? empieza + DURA * MEDIA : empieza); seAcabo(); } if (turno >= 0 && turno % 2) sonar.regla(); if (turno < 0 && antes % 2 === 1 && f === 'pelea' && n === asal) { cartel('', '¡A PELEAR!', '', 900); sonar.choque(); } } enviarMarca(); if (n >= R) { if (fase === 'pelea') contar(); st.final = true; return; } if (f !== fase || n !== asal) { if (f === 'fin' && (asal !== n || !m)) { armar(n, DURA); st.contado = Math.max(st.contado, n); } entrar(f, n); } faseT = r; if (turno >= 0 && H.va > 1 && pendientes() <= 0 && !abierta()) marcar('f', turno, hora());
+    if (turno < 0 && abierta() && !botones && f === 'pelea') { tarde += dt; if (tarde > 3) cerrarPregunta(); } else tarde = 0; return; }
   if (!fase) entrar('lee', Math.min(R - 1, st.asalto)); if (menuA) return;
-  if (fase === 'lee') { if (pendientes() > 0 || abierta()) faseT = 0; else { faseT += dt; if (faseT > 3) entrar('pelea', asal); } } else if (fase === 'pelea') { if (m.fin) entrar('fin', asal); } else if (fase === 'fin') { faseT += dt; if (faseT > 4.4) { if (asal + 1 >= R || !quedan()) st.final = true; else entrar('lee', asal + 1); } }
+  if (fase === 'lee') { if (pendientes() > 0 || abierta()) faseT = 0; else { faseT += dt; if (faseT > 0.7) entrar('pelea', asal); } } else if (fase === 'pelea') { if (m.fin) entrar('fin', asal); } else if (fase === 'fin') { faseT += dt; if (faseT > 4.4) { if (asal + 1 >= R || !quedan()) st.final = true; else entrar('lee', asal + 1); } }
 }
 function reloj() {
-  const L = $('mcReloj'), pide = fase === 'pelea' ? DURA - m.t : fase === 'lee' ? (comun ? LEE - faseT : pendientes() > 0 || abierta() ? null : 3 - faseT) : null, s = pide === null ? null : Math.max(0, Math.ceil(pide)); pon($('mcAsalto'), fase === 'cierre' ? '' : 'Asalto ' + (asal + 1) + ' de ' + R + (fase === 'lee' && comun ? ' · la pelea empieza en' : '')); pon(L, s === null ? '' : String(s)); L.parentNode.classList.toggle('poco', fase === 'pelea' && s <= 10);
+  const L = $('mcReloj'), espera = comun && turno >= 0 && !final(), pide = espera ? Math.min(LIMITE, empieza - hora()) : fase === 'pelea' ? DURA - m.t : fase === 'lee' ? (comun ? empieza - hora() : pendientes() > 0 || abierta() ? null : 0.7 - faseT) : null, s = pide === null ? null : Math.max(0, Math.ceil(pide)); pon($('mcAsalto'), fase === 'cierre' ? '' : 'Asalto ' + (asal + 1) + ' de ' + R + (espera ? (turno % 2 ? ' · la pelea sigue en' : ' · la pelea empieza en') : '')); pon(L, s === null ? '' : String(s)); L.parentNode.classList.toggle('poco', fase === 'pelea' && s <= 10); if (limite && abierta()) { pon(limite, espera ? '⏳ ' + s + ' s' : ''); limite.classList.toggle('poco', s <= 5); }
   if (s !== ultimoSeg) { ultimoSeg = s; if (s !== null && s > 0 && (fase === 'lee' ? s <= 3 : fase === 'pelea' && s <= 5)) { sonar.cuenta(); if (fase === 'lee' && !abierta()) cartel('', String(s), '', 700); } }
 }
 
 /* ══════════ Arena en vivo ══════════ */
 function alCambiarSala(s) {
   vista = s; if (!s) return; const q = s.eq ? leerLugar(s.eq[sala.yoId]) : null; if (!q) return; const antes = [...gente.keys()].join(); mio = q; gente.clear(); for (const j of s.jugadores) { const a = leerLugar(s.eq[j.id]); if (a && a.g === q.g && j.id !== sala.yoId) gente.set(a.s, { nombre: j.nombre, personaje: luchador(j.personaje).id }); }
-  if (!red && !final() && !terminado && !cerrada) red = crearRed({ arena: mio.g + '-' + R + 'x' + CICLO, yo: mio.s, humanos: () => new Set(gente.keys()), oir: Store.oirArena, guardar: Store.saveArena, alEntrar: k => { const g = gente.get(k); if (g) avisar(g.nombre + ' está en tu arena', 1800); }, alSalir: k => { const g = gente.get(k); if (g) avisar(g.nombre + " se desconectó: su luchador lo mueve el juego", 2200); } });
+  if (!red && !final() && !terminado && !cerrada) red = crearRed({ arena: mio.g + '-' + R + 'x' + CICLO, yo: mio.s, humanos: () => new Set(gente.keys()), oir: Store.oirArena, guardar: Store.saveArena, alMarcar, alEntrar: k => { const g = gente.get(k); if (g) avisar(g.nombre + ' está en tu arena', 1800); }, alSalir: k => { const g = gente.get(k); if (g) avisar(g.nombre + " se desconectó: su luchador lo mueve el juego", 2200); } });
   if (red && m && fase !== 'cierre' && antes !== [...gente.keys()].join()) { const t = m.t; if (fase === 'lee') { armar(asal); } else { red.pelea(m, asal); m.t = t; } }
 }
 
@@ -192,17 +208,19 @@ async function finalizar() {
 function cuadro(now) {
   const dt = Math.min((now - ultimo) / 1000, 0.1); ultimo = now; const vivo = !pausado && !cerrada && !terminado && !enCuenta;
   if (vivo) { avanzar(dt); if (m && (comun || !menuA)) {
-    if (fase !== 'cierre') { if (!abierta()) st.tiempoMs += dt * 1000; if (red) red.tic(dt); }
-    if (fase === 'pelea' && !m.fin) { const ritmo = E3 && !comun ? E3.ritmo : 1; acum = Math.min(acum + dt * ritmo, 0.12); if (comun) { const d = faseT - m.t; if (Math.abs(d) > 0.4) m.t = faseT; else acum += d * 0.05; } const e = abierta() || mirando ? null : mandos(); while (acum >= PASO) { acum -= PASO; const M = {}; for (const q of m.u) if (q.mio) M[q.s] = q.s === yoS() ? e || iaYo(m, q, PASO) : iaR(m, q, PASO); m.paso(PASO, M); } if (e) enseñar(e, dt); }
-    else { acum = 0; $('mcGuia').hidden = true; } if (fase !== 'pelea') $('mcChoque').hidden = true; if (fase === 'lee' && comun && m.t) m.t = 0; }
+    if (fase !== 'cierre') { if (!abierta()) st.tiempoMs += dt * 1000; if (red) red.tic(comun && fase === 'pelea' && turno >= 0 ? 0 : dt); }
+    if (fase === 'pelea' && !m.fin && !abierta() && !menuA && !mirando && pendientes() > 0 && (comun || (m.t < DURA - 5 && yo().est !== 'fuera'))) abrirPregunta();
+    if (fase === 'pelea' && !m.fin && (comun ? turno < 0 : !abierta())) { if (abierta()) { const q = yo(); if (q.est !== 'fuera') q.inv = Math.max(q.inv, 0.3); }   /* en la sala la pelea sigue: quien responde está protegido y no pega */
+      const ritmo = E3 && !comun ? E3.ritmo : 1; acum = Math.min(acum + dt * ritmo, 0.12); if (comun) { const d = faseT - m.t; if (Math.abs(d) > 0.4) m.t = faseT; else acum += d * 0.05; } const e = abierta() || mirando ? null : mandos(); while (acum >= PASO) { acum -= PASO; const M = {}; for (const q of m.u) if (q.mio) M[q.s] = q.s === yoS() ? e || (abierta() ? { ...iaYo(m, q, PASO), golpe: false, esp: false, mega: false } : iaYo(m, q, PASO)) : iaR(m, q, PASO); m.paso(PASO, M); } if (e) enseñar(e, dt); }
+    else { acum = 0; $('mcGuia').hidden = true; } if (fase !== 'pelea') $('mcChoque').hidden = true; $('mcChoque').style.visibility = abierta() ? 'hidden' : ''; if (fase === 'lee' && comun && m.t) m.t = 0; }
     if (fase === 'cierre') { if (!abierta()) finalizar(); } else if (comun && fase === 'lee' && !abierta() && !menuA && faseT > 1 && pendientes() > 0) abrirPregunta(); } else acum = 0;
-  if (m && !terminado) { sucesos(); if (E3) { E3.cuadro(menuA && !comun ? 0 : dt, m); if (fase !== 'cierre') rotulos(); } reloj(); } if (!terminado) hud(); if (++cuentaPie % 30 === 1) espacioPlacas(); $('mcPlacas').hidden = $('mcNombres').hidden = fase === 'cierre'; $('mcTactil').hidden = fase !== 'pelea' || abierta(); $('mcGira').classList.toggle('show', innerHeight > innerWidth && !abierta());
-  nivelSala(pausado ? 0 : abierta() ? 0.5 : 1); musica(!pausado && !cerrada && !terminado && !musicaSala(), asal * 2, fase === 'pelea' && m && DURA - m.t < 12); if (!terminado) requestAnimationFrame(cuadro);
+  if (m && !terminado) { sucesos(); if (E3) { E3.cuadro((comun ? turno >= 0 : menuA || abierta()) && fase === 'pelea' || (menuA && !comun) ? 0 : dt, m); if (fase !== 'cierre') rotulos(); } reloj(); } if (!terminado) hud(); if (++cuentaPie % 30 === 1) espacioPlacas(); $('mcPlacas').hidden = $('mcNombres').hidden = fase === 'cierre'; $('mcTactil').hidden = fase !== 'pelea' || abierta(); $('mcGira').classList.toggle('show', innerHeight > innerWidth && !abierta());
+  nivelSala(pausado ? 0 : abierta() ? 0.5 : 1); musica(!pausado && !cerrada && !terminado && !musicaSala(), Math.max(0, asal) * 2, fase === 'pelea' && m && DURA - m.t < 12); if (!terminado) requestAnimationFrame(cuadro);
 }
 document.addEventListener('visibilitychange', () => { tec.clear(); if (!document.hidden) ultimo = performance.now(); else guardar(); }); addEventListener('pagehide', guardar); setInterval(() => { if (!terminado && !cerrada && !document.hidden) guardar(); }, 10000);
 
 /* ══════════ Arranque ══════════ */
-window.__mc = { get m() { return m; }, get fase() { return fase; }, get asalto() { return asal; }, get faseT() { return faseT; }, sesion, sala, st, respondidas, tec, pal, get red() { return red; }, get mio() { return mio; }, gente, get terminado() { return terminado; }, get cerrada() { return cerrada; }, get E3() { return E3; }, R, POR, DURA, LEE, CICLO, puestos };
+window.__mc = { get m() { return m; }, get fase() { return fase; }, get asalto() { return asal; }, get faseT() { return faseT; }, sesion, sala, st, respondidas, tec, pal, get red() { return red; }, get mio() { return mio; }, gente, get terminado() { return terminado; }, get cerrada() { return cerrada; }, get E3() { return E3; }, R, POR, DURA, LEE, CICLO, puestos, get turno() { return turno; } };
 sesion.alCerrarse(() => cerrarPartida(true));
 if (sala) { relojSala(sala, $('mcSala')); if (st.final && !st.llegada && sala.llegadaPrevia) st.llegada = sala.llegadaPrevia; sala.alCambiar(alCambiarSala); sala.alCerrarse(() => cerrarPartida(false)); sala.mover(() => ({ lugar: Math.max(0, asal), dx: 0, dy: 0, puntos: st.puntos, prog: st.final ? 1 : Math.max(0, asal) / R, llegada: st.llegada || 0 }), dormirOculto);
   podioEnJuego({ sala, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel, jugando: () => !terminado && !cerrada, ocupado: () => abierta(), alAbrir() { mirando = true; tec.clear(); }, alCerrar() { mirando = false; ultimo = performance.now(); } }); }

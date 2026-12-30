@@ -32,7 +32,7 @@ export const JUEGO = {
   ajustesExtra: [
     { clave: 'velocidad', etiqueta: 'Velocidad de respuesta en el ranking (no afecta la nota)', opciones: [['60', 'Cuenta, máximo 60 s por pregunta'], ['90', 'Cuenta, máximo 90 s por pregunta'], ['120', 'Cuenta, máximo 2 min por pregunta'], ['180', 'Cuenta, máximo 3 min por pregunta'], ['no', 'No cuenta']], defecto: '90' },
     { clave: 'asalto', etiqueta: 'Duración de cada pelea', opciones: [['30', '30 segundos'], ['45', '45 segundos'], ['60', '60 segundos']], defecto: '45' },
-    { clave: 'porasalto', etiqueta: 'Preguntas antes de cada pelea', opciones: [['auto', 'Automático: 1, o 2 si hay más de 10 preguntas'], ['1', '1 pregunta'], ['2', '2 preguntas']], defecto: 'auto' },
+    { clave: 'porasalto', etiqueta: 'Preguntas por asalto (una al empezar; la segunda, a media pelea)', opciones: [['auto', 'Automático: 1, o 2 si hay más de 10 preguntas'], ['1', '1 pregunta'], ['2', '2 preguntas']], defecto: 'auto' },
     { clave: 'rivales', etiqueta: 'Fuerza de los rivales del juego (no cambia las preguntas ni la nota)', opciones: [['suave', 'Suave'], ['normal', 'Normal'], ['dificil', 'Difícil']], defecto: 'normal' }
   ]
 };
