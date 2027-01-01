@@ -7,17 +7,20 @@
 <link rel="stylesheet" href="base/base.css">
 <link rel="stylesheet" href="base/podio.css">
 <link rel="stylesheet" href="juego/juego.css">
+<link rel="stylesheet" href="juego/presenta.css">
+<link rel="stylesheet" href="juego/ui-podio.css">
 </head>
 <body class="ev-page mc-body en-portada">
 <canvas id="mcEscena" aria-label="Arena de pelea vista de lado"></canvas>
 <section class="mc-portada" id="portada">
-  <h1 class="mc-logo" aria-label="Megachoque"><span aria-hidden="true">MEGA<em>CHOQUE</em></span><small>LA PELEA DE LAS FUERZAS DEL MERCADO</small></h1>
+  <h1 class="mc-logo" aria-label="Megachoque"><img src="juego/ui/logo.svg" alt="" width="983" height="400"><small>LA PELEA DE LAS FUERZAS DEL MERCADO</small></h1>
   <div id="inicio"></div>
   <button class="mc-pj" id="mcPj" type="button" aria-label="Cambiar de luchador"><img id="mcPjFoto" alt=""><span><b id="mcPjNombre"></b><small id="mcPjLema"></small></span><em>CAMBIAR ▸</em></button>
   <div class="mc-fila"><button class="ev-btn azul" id="mcComo" type="button">CÓMO JUGAR</button><button class="ev-btn gris" id="mcAj" type="button">AJUSTES</button></div>
 </section>
 <div class="ev-overlay" id="mcAjCapa" hidden role="dialog" aria-modal="true" aria-label="Ajustes"><div class="ev-card mc-como mc-ajustes" id="mcAjCard"></div></div>
-<div class="ev-overlay" id="mcPjCapa" hidden role="dialog" aria-modal="true" aria-label="Elige tu luchador"><div class="ev-card mc-como">
+<div class="ev-overlay" id="mcPjCapa" hidden role="dialog" aria-modal="true" aria-label="Elige tu luchador"><div class="ev-card mc-como mc-elige">
+  <div class="mc-heroe" id="mcHeroe"><img id="mcHeroeFoto" alt=""><div class="mc-ficha"><small id="mcHeroeApodo"></small><b id="mcHeroeNombre"></b><p id="mcHeroeLema"></p></div></div>
   <h2>ELIGE TU LUCHADOR</h2><div class="mc-pjs" id="mcPjs"></div><div class="ev-row"><button class="ev-btn verde" id="mcPjListo" type="button">LISTO ▸</button></div></div></div>
 <div class="ev-overlay" id="mcComoCapa" hidden role="dialog" aria-modal="true" aria-label="Cómo jugar"><div class="ev-card mc-como">
   <h2>CÓMO JUGAR</h2>
@@ -30,14 +33,15 @@
     <li><b>Los aciertos son lo que más puntos da.</b> Tu nota sale solo de tus aciertos, nunca de la pelea.</li>
   </ol>
   <table class="mc-teclas"><tr><th></th><th>Computadora</th><th>Celular</th></tr>
-    <tr><td>Moverte</td><td data-tecla="mover"></td><td>Palanca</td></tr>
+    <tr><td>Moverte</td><td data-tecla="mover"></td><td>Cruz ◀ ▶</td></tr>
     <tr><td>Saltar (dos veces)</td><td data-tecla="salta"></td><td>SALTO</td></tr>
     <tr><td>Golpe. Con una dirección cambia; si lo mantienes, pega más fuerte</td><td data-tecla="golpe"></td><td>GOLPE</td></tr>
     <tr><td>Especial: disparo, embestida de lado o subida con W o ↑</td><td data-tecla="esp"></td><td>ESPECIAL</td></tr>
     <tr><td>Escudo. Con una dirección, esquivas</td><td data-tecla="escudo"></td><td>ESCUDO</td></tr>
     <tr><td>Megachoque, con la carga llena</td><td data-tecla="mega"></td><td>MEGA</td></tr>
-    <tr><td>Bajar de una plataforma</td><td>S o ↓ con saltar</td><td>Palanca abajo y SALTO</td></tr>
+    <tr><td>Bajar de una plataforma</td><td>S o ↓ con saltar</td><td>▼ y SALTO</td></tr>
     <tr><td>Responder</td><td>Clic, o teclas 1 a 4</td><td>Toca la respuesta</td></tr></table>
+  <h3>LOS CINCO ESCENARIOS</h3><p class="mc-nota">El juego sortea dónde se pelea en cada asalto.</p><div class="mc-lugares" id="mcLugares"></div>
   <div class="ev-row"><button class="ev-btn azul" id="mcComoCerrar" type="button">ENTENDIDO</button></div></div></div>
 
 <main id="juego" hidden>
@@ -46,15 +50,21 @@
   <div class="mc-tiempo"><small id="mcAsalto"></small><b id="mcReloj"></b></div>
   <div class="mc-lado"><button id="mcMudo" type="button" aria-label="Sonido"></button><button id="mcPausa" type="button" aria-label="Pausa">⏸</button></div>
   <div class="mc-choque" id="mcChoque" hidden><b></b><span></span></div>
+  <div class="mc-intro" id="mcIntro" aria-hidden="true"><div class="mc-in-lugar"><small></small><b></b><p></p></div><div class="mc-in-gente"></div></div>
   <div class="mc-cartel" id="mcCartel" aria-live="polite"><small></small><b></b><p></p></div>
   <div class="mc-aviso" id="mcAviso" aria-live="polite"></div>
   <div class="mc-placas" id="mcPlacas"></div>
   <div class="mc-guia" id="mcGuia" hidden></div>
   <div class="mc-gira" id="mcGira">Gira el celular para ver mejor la pelea</div>
-  <div class="mc-tactil" id="mcTactil"><div class="mc-palanca" id="mcPalanca" aria-label="Palanca de movimiento"><i></i></div><button type="button" data-k="escudo">ESCUDO</button><button type="button" data-k="esp">ESPECIAL</button><button type="button" data-k="golpe">GOLPE</button><button type="button" data-k="salta">SALTO</button><button type="button" data-k="mega" id="mcMega" hidden>MEGA</button></div>
+  <div class="mc-tactil" id="mcTactil"><div id="mcPalanca" hidden><i></i></div><div class="mc-cruz" id="mcCruz" role="group" aria-label="Cruz para moverte y apuntar"><i data-d="arriba">▲</i><i data-d="izq">◀</i><i class="medio"></i><i data-d="der">▶</i><i data-d="abajo">▼</i></div>
+    <div class="mc-rombo"><button type="button" data-k="esp">ESPECIAL</button><button type="button" data-k="golpe">GOLPE</button><button type="button" data-k="escudo">ESCUDO</button><button type="button" data-k="salta">SALTO</button></div><button type="button" data-k="mega" id="mcMega" hidden>MEGA</button></div>
   <div class="ev-overlay mc-capa" id="mcCapa" hidden><div class="ev-card mc-card" id="mcCard"></div></div>
 </main>
 <div id="final"></div>
+<script type="module" src="juego/presenta.js"></script>
+<script type="module" src="juego/mando.js"></script>
+<script type="module" src="juego/sonora.js"></script>
+<script type="module" src="juego/calidad.js"></script>
 <script type="module" src="juego/juego.js"></script>
 </body>
 </html>
