@@ -2,7 +2,7 @@
    lugares vacíos o de quien perdió la conexión. Cada equipo escribe un solo texto corto (sala/arena/<arena>/<lugar>) que se pisa. El golpe lo
    decide quien pega y lo recibe el dueño del cuerpo; va repetido segundo y medio por si un envío se pierde, y se cuenta una sola vez.
    Aquí no hay preguntas, aciertos ni notas. Sin red, cada quien sigue peleando contra rivales del juego. */
-import { GOLPES } from './pelea.js';
+import { GOLPES, vuelo as alcanceTiro } from './pelea.js';
 export const CADA = 150, QUIETO = 1000, AUSENTE = 5000, REPITE = 1500;
 const EST = ['libre', 'ataca', 'golpeado', 'escudo', 'roto', 'esquiva', 'carga', 'fuera'], MOV = ['', ...Object.keys(GOLPES)], N = Number, r2 = n => +(+n || 0).toFixed(2), r1 = n => +(+n || 0).toFixed(1);
 /* Banderas: 1 derecha · 2 en el suelo · 4 invulnerable · 8 rival del juego */
@@ -27,7 +27,7 @@ export function crearRed({ arena, yo, humanos, oir, guardar, ahora = () => perfo
       q.dueño = d.yo; const nuevo = k.golpe !== q.golpe && k.est === 'ataca', vuela = q.suelo && !k.suelo && k.vy > 5, salio = q.est !== 'fuera' && k.est === 'fuera', volvio = q.est === 'fuera' && k.est !== 'fuera';
       Object.assign(q, { tx: k.x, ty: k.y, vx: k.vx, vy: k.vy, est: k.est, mov: k.mov, golpe: k.golpe, dano: k.dano, carga: k.carga, kos: Math.max(q.kos, k.kos), caidas: k.caidas, hizo: k.hizo, dir: k.dir, suelo: k.suelo, inv: k.inv, bot: k.bot, escudo: k.escudo }); if (nuevo || Math.abs(q.t - k.t) > 0.2 || k.est !== 'ataca') q.t = k.t;
       if (volvio || q.lejos === undefined || Math.hypot(q.x - k.x, q.y - k.y) > 4) { q.x = k.x; q.y = k.y; if (volvio) m.ev.push({ k: 'vuelve', s: q.s, x: k.x, y: k.y }); } q.lejos = 1; if (salio) q.salio = 1;
-      if (nuevo) { m.ev.push({ k: 'mueve', s: q.s, mov: k.mov, pot: 1 }); if (k.mov === 'mega') m.ev.push({ k: 'mega', s: q.s }); if (k.mov === 'tiro') { const t = { id: q.s * 1e6 + k.golpe, de: q.s, tipo: q.pj, x: k.x + k.dir * 0.8, y: k.y + 0.95, vx: k.dir * 11.5, vy: 0, t: 1.15 * Math.sqrt(q.L.alcance), dano: 0, dir: k.dir }; m.tiros.push(t); m.ev.push({ k: 'tiro', s: q.s, ...t }); } } else if (vuela && k.est === 'libre') m.ev.push({ k: 'salto', s: q.s, x: k.x, y: k.y }); }
+      if (nuevo) { m.ev.push({ k: 'mueve', s: q.s, mov: k.mov, pot: 1 }); if (k.mov === 'mega') m.ev.push({ k: 'mega', s: q.s }); if (k.mov === 'tiro') { const t = { id: q.s * 1e6 + k.golpe, de: q.s, tipo: q.pj, x: k.x + k.dir * 0.8, y: k.y + 0.95, vx: k.dir * 11.5, vy: 0, t: alcanceTiro(q.L), dano: 0, dir: k.dir }; m.tiros.push(t); m.ev.push({ k: 'tiro', s: q.s, ...t }); } } else if (vuela && k.est === 'libre') m.ev.push({ k: 'salto', s: q.s, x: k.x, y: k.y }); }
     for (const g of d.sal) { if (g.n <= p.visto) continue; p.visto = g.n; if (g.cae !== undefined) { const q = m.de(g.cae), a = m.de(g.por); if (!q || q.mio) continue; if (a && a.mio) a.kos++; m.ev.push({ k: 'cae', s: q.s, por: g.por, x: Math.max(-15.5, Math.min(15.5, q.x + q.vx * 0.1)), y: Math.max(-7.5, Math.min(12.5, q.y)) }); continue; }
       const q = m.de(g.s); if (!q) continue; if (q.mio) m.recibe(q, { de: g.a, ...g }); else if (g.a !== yo) m.ev.push({ k: 'golpe', s: g.s, de: g.a, x: q.x, y: q.y + 0.95, v: g.emp + g.esc * q.dano / 100, dano: g.dano, mov: g.mov, mega: g.mega, dir: g.dir }); }
   }

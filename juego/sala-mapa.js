@@ -1,6 +1,6 @@
 /* Dibujo de la sala para proyectar: arenas con sus luchadores, ordenadas por puntos. Contrato de base/sala-docente.js: { montar, pintar, limpiar } */
 import { leerLugar, arena, TONOS } from './arenas.js';
-export const tonoDe = p => ({ dema: '#ff4d6d', oferio: '#ff9f1c', tica: '#2ec4b6', subsi: '#4d8dff', muro: '#8d99ae', volta: '#b15cff' })[String(p || '')] || '';
+export const tonoDe = p => ({ dema: '#ff4d6d', oferio: '#ff9f1c', tica: '#2ec4b6', subsi: '#4d8dff', muro: '#8d99ae', volta: '#b15cff', nopo: '#1fbf83', exte: '#a4d42e' })[String(p || '')] || '';
 export function crearMapaSala() {
   let caja = null; const F = new Map(), pon = (e, x) => { if (e.textContent !== x) e.textContent = x; };
   return {

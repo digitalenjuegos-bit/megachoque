@@ -12,15 +12,15 @@ float tres(vec3 p,vec3 n,vec3 can){vec3 w=pow(abs(n),vec3(3.0));w/=(w.x+w.y+w.z)
 vec3 relieve(vec3 n,vec3 p,float h,float k){vec3 a=dFdx(p),b=dFdy(p);vec3 r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*n-clamp(k,0.0,1.0)*g+vec3(1e-9));}
 float cerca(float a,float b){return clamp(1.0-abs(a-b)*9.0,0.0,1.0);}`;
 class Vestido extends MaterialPluginBase {
-  constructor(m, o) { super(m, 'Vestido', 200, { VESTIDO: false, CUERPO: false, PISO: false }); this.o = o; this.destello = 0; this.fuego = 0; this.pulso = 0; this.filo = [1, 0.85, 0.7]; this._enable(true); }
+  constructor(m, o) { super(m, 'Vestido', 200, { VESTIDO: false, CUERPO: false, PISO: false, CARA: false }); this.o = o; this.destello = 0; this.fuego = 0; this.pulso = 0; this.filo = [1, 0.85, 0.7]; this._enable(true); }
   getClassName() { return 'Vestido'; }
-  prepareDefines(d) { d.VESTIDO = true; d.CUERPO = !!this.o.cuerpo; d.PISO = !!this.o.piso; }
+  prepareDefines(d) { d.VESTIDO = true; d.CUERPO = !!this.o.cuerpo; d.PISO = !!this.o.piso; d.CARA = !!this.o.cara; }
   isReadyForSubMesh() { return this.o.tex.isReady() && (!this.o.piso || this.o.piso.isReady()); }
   getSamplers(s) { s.push('tDet', 'tPiso'); }
   getUniforms() { const v3 = ['uAlto', 'uMedio', 'uBajo', 'uSol', 'uDir', 'uBruma', 'uFilo'], v4 = ['uEst']; return { ubo: [...v3.map(name => ({ name, size: 3, type: 'vec3' })), ...v4.map(name => ({ name, size: 4, type: 'vec4' }))], fragment: v3.map(n => 'uniform vec3 ' + n + ';').join('') + 'uniform vec4 uEst;' }; }
   bindForSubMesh(u) { const A = AIRE; for (const [n, v] of [['uAlto', A.alto], ['uMedio', A.medio], ['uBajo', A.bajo], ['uSol', A.sol], ['uDir', A.dir], ['uBruma', A.bruma], ['uFilo', this.filo]]) u.updateFloat3(n, v[0], v[1], v[2]); if (this.o.cuerpo) u.updateFloat4('uEst', this.destello, this.fuego, this.pulso, 0); else u.updateFloat4('uEst', A.cerca, A.lejos, this.o.fondo ? 1 : 0, 0); u.setTexture('tDet', this.o.tex); if (this.o.piso) u.setTexture('tPiso', this.o.piso); }
   getCustomCode(t) {
-    if (t === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'varying vec3 vLoc;varying vec3 vNlo;varying float vMat;', CUSTOM_VERTEX_MAIN_END: '\n#ifdef VERTEXCOLOR\nvMat=color.a;\n#else\nvMat=0.0;\n#endif\n#ifdef CUERPO\nvLoc=position;vNlo=normal;\n#else\nvLoc=worldPos.xyz;vNlo=normalize(mat3(finalWorld)*normal);\n#endif\n' };
+    if (t === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'varying vec3 vLoc;varying vec3 vNlo;varying float vMat;', CUSTOM_VERTEX_MAIN_END: '\n#ifdef VERTEXCOLOR\nvMat=color.a;\n#else\nvMat=0.0;\n#endif\n#ifdef CUERPO\nvLoc=position;vNlo=normal;\n#else\nvLoc=worldPos.xyz;vNlo=normalize(mat3(finalWorld)*normal);\n#endif\n#ifdef CARA\n{float w=gl_Position.w,v=max(w-0.05,1.0);gl_Position.z=(1.0125786*v-2.0125786)/v*w;}\n#endif\n' };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec3 vLoc;varying vec3 vNlo;varying float vMat;uniform sampler2D tDet;\n#ifdef PISO\nuniform sampler2D tPiso;\n#endif\n' + COMUN,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `float mt=vMat;float espejo=0.0;float liso=0.0;
@@ -48,6 +48,7 @@ vec3 colPropio=baseColor.rgb;baseColor.rgb*=1.0-espejo*0.72;`,
 color.rgb+=colPropio*rf*espejo*(0.95+fr)+rf*liso*(0.1+0.9*fr);
 #ifdef CUERPO
 color.rgb+=uFilo*fr*0.42*(0.35+0.65*smoothstep(-0.2,0.6,normalW.y+normalW.x*0.3))*(1.0-espejo*0.5);
+color.rgb=mix(color.rgb,colPropio*1.3,smoothstep(0.45,0.48,mt)*(1.0-smoothstep(0.52,0.55,mt)));
 color.rgb=mix(color.rgb,mix(color.rgb*vec3(1.5,0.62,0.12)+vec3(0.35,0.1,0.0)*(0.4+fr),color.rgb,0.12),uEst.y);
 color.rgb=mix(color.rgb,vec3(1.0,0.97,0.9),clamp(uEst.x*(0.55+fr)+uEst.z*(0.12+fr),0.0,0.6));
 #else
@@ -58,6 +59,6 @@ float lj=clamp((uEst.x-vPositionW.z)/uEst.y,0.0,1.0);lj=1.0-pow(1.0-lj,1.7);floa
 ` };
   }
 }
-/* o: { cuerpo } luchadores · { piso: textura } · { fondo } lejano */
+/* o: { cuerpo } luchadores · { cuerpo, cara } ojos, cejas y boca: se acercan 5 cm a la cámara (1 y 160: cerca y lejos de la cámara) para que no los tape el contorno de la cabeza · { piso: textura } · { fondo } lejano */
 export function vestido(sc, tex, o = {}) { const m = new StandardMaterial('v', sc); m.sideOrientation = 1; m.maxSimultaneousLights = 2; m.specularColor = o.cuerpo ? new Color3(0.13, 0.12, 0.11) : new Color3(0.05, 0.05, 0.045); m.specularPower = 24; m.vestido = new Vestido(m, { tex, ...o }); return m; }
 export const textura = (sc, n, repite = true) => { const t = new Texture(new URL('./tex/' + n + '.webp', import.meta.url).href, sc, false, false); t.wrapU = t.wrapV = repite ? 1 : 0; t.anisotropicFilteringLevel = 4; return t; };

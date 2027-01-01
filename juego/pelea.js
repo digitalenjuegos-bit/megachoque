@@ -6,15 +6,19 @@
    ══════════════════════════════════════════════════════════════════════════ */
 export const PASO = 1 / 60, GRAV = 30, MEGA = 100, FUERA = { x: 15.5, arriba: 12.5, abajo: -7.5 }, VUELVE = 1.6, ALTO = 1.7;
 
-/* Seis luchadores, cada uno con una idea de Economía. Los números son relativos: 1 es lo normal */
+/* Ocho luchadores, cada uno con una idea de Economía. Los números son relativos: 1 es lo normal */
 export const LUCHADORES = [
   { id: 'dema', nombre: 'Dema', apodo: 'La Demanda', color: '#ff4d6d', lema: 'Cada golpe seguido pega más', peso: 1, vel: 1.06, salto: 1, fuerza: 0.96, alcance: 1, racha: 0.12 },
   { id: 'oferio', nombre: 'Oferio', apodo: 'La Oferta', color: '#ff9f1c', lema: 'Lento, pero sus mazazos mandan lejos', peso: 1.22, vel: 0.86, salto: 0.96, fuerza: 1.12, alcance: 1.06 },
   { id: 'tica', nombre: 'Tica', apodo: 'La Elasticidad', color: '#2ec4b6', lema: 'Sus brazos se estiran: llega más lejos', peso: 0.94, vel: 1.02, salto: 1.05, fuerza: 0.92, alcance: 1.42 },
   { id: 'subsi', nombre: 'Subsi', apodo: 'El Subsidio', color: '#4d8dff', lema: 'Propulsores: el mejor para volver', peso: 1.04, vel: 0.98, salto: 1.06, fuerza: 1, alcance: 1, sube: 1.28 },
   { id: 'muro', nombre: 'Muro', apodo: 'El Arancel', color: '#8d99ae', lema: 'Muy pesado y con el escudo más firme', peso: 1.36, vel: 0.8, salto: 0.92, fuerza: 1.12, alcance: 1.05, escudo: 1.7 },
-  { id: 'volta', nombre: 'Volta', apodo: 'La Volatilidad', color: '#b15cff', lema: 'Rapidísima y ligera: sube y cae de golpe', peso: 0.9, vel: 1.2, salto: 1.1, fuerza: 1, alcance: 1.04 }
+  { id: 'volta', nombre: 'Volta', apodo: 'La Volatilidad', color: '#b15cff', lema: 'Rapidísima y ligera: sube y cae de golpe', peso: 0.9, vel: 1.2, salto: 1.1, fuerza: 1, alcance: 1.04 },
+  { id: 'nopo', nombre: 'Nopo', apodo: 'El Monopolio', color: '#1fbf83', lema: 'Sin competencia, cobra caro: su golpe cargado pega más', peso: 1.14, vel: 0.92, salto: 0.98, fuerza: 1.02, alcance: 1.04, cargado: 1.4 },
+  { id: 'exte', nombre: 'Exte', apodo: 'La Externalidad', color: '#a4d42e', lema: 'Afecta a terceros: su disparo atraviesa a todos', peso: 1.02, vel: 1.05, salto: 1.06, fuerza: 1.05, alcance: 1.02, terceros: 1.5 }
 ];
+/* Cuánto vuela un disparo, en segundos */
+export const vuelo = L => 1.15 * Math.sqrt(L.alcance) * (L.terceros || 1);
 export const luchador = id => LUCHADORES.find(l => l.id === String(id || '').split('-')[0]) || LUCHADORES[0];
 
 /* Golpes. dur y act en segundos; caja = [centro x hacia el frente, centro y, ancho, alto]; ang en grados (90 = arriba) */
@@ -42,24 +46,32 @@ export const CHOQUES = [
   { id: 'auge', nombre: 'AUGE', idea: 'La economía se acelera: todos se mueven más rápido', vel: 1.28 },
   { id: 'subsidio', nombre: 'SUBSIDIO', idea: 'El Estado cubre una parte del costo: cada golpe pesa menos', dano: 0.6 },
   { id: 'demanda', nombre: 'MÁS DEMANDA', idea: 'Todos buscan energía: el Megachoque se carga el doble', carga: 2.2 },
-  { id: 'recesion', nombre: 'RECESIÓN', idea: 'La actividad se frena: todos se mueven más lento', vel: 0.76 }
+  { id: 'recesion', nombre: 'RECESIÓN', idea: 'La actividad se frena: todos se mueven más lento', vel: 0.76 },
+  { id: 'impuesto', nombre: 'IMPUESTO', idea: 'Cada golpe paga su impuesto: quien pega también suma algo de presión', cobro: 0.4 },
+  { id: 'productividad', nombre: 'PRODUCTIVIDAD', idea: 'Se logra más con el mismo esfuerzo: los golpes hacen más daño', dano: 1.4 },
+  { id: 'escasez', nombre: 'ESCASEZ', idea: 'La energía no alcanza para todos: el Megachoque casi no se carga', carga: 0.25 },
+  { id: 'transferencias', nombre: 'TRANSFERENCIAS', idea: 'El Estado apoya más a quien está peor: la presión baja poco a poco', alivio: 0.05 }
 ];
 
 /* Escenarios. Las plataformas móviles salen de la hora del asalto: se ven igual en todos los equipos */
 export const ESCENARIOS = [
   { id: 'bolsa', nombre: 'La Bolsa en las alturas', idea: 'Las plataformas suben y bajan como los precios', x0: -8, x1: 8, plats: [{ x: -4.7, y: 2.7, w: 3.6, dy: 0.95, per: 7 }, { x: 4.7, y: 2.7, w: 3.6, dy: 0.95, per: 7, fase: Math.PI }, { x: 0, y: 5.1, w: 3.4 }] },
   { id: 'puerto', nombre: 'Puerto de exportación', idea: 'El contenedor va y viene: así viaja lo que exportamos e importamos', x0: -7.4, x1: 7.4, plats: [{ x: 0, y: 2.8, w: 4, dx: 4.8, per: 12 }, { x: 0, y: 5.5, w: 2.8 }] },
-  { id: 'feria', nombre: 'Feria de la montaña', idea: 'Muchos puestos y muchos compradores: así se forma un mercado', x0: -8.6, x1: 8.6, plats: [{ x: -5.2, y: 2.6, w: 3.4 }, { x: 5.2, y: 2.6, w: 3.4 }, { x: 0, y: 3.9, w: 3.8 }] }
+  { id: 'feria', nombre: 'Feria de la montaña', idea: 'Muchos puestos y muchos compradores: así se forma un mercado', x0: -8.6, x1: 8.6, plats: [{ x: -5.2, y: 2.6, w: 3.4 }, { x: 5.2, y: 2.6, w: 3.4 }, { x: 0, y: 3.9, w: 3.8 }] },
+  { id: 'boveda', nombre: 'Bóveda del Banco Central', idea: 'Aquí se decide la tasa de interés: si baja, prestarse dinero cuesta menos', x0: -7.8, x1: 7.8, plats: [{ x: 0, y: 2.9, w: 3.8, dy: 1, per: 9 }, { x: -5.6, y: 4.5, w: 2.8 }, { x: 5.6, y: 4.5, w: 2.8 }] },
+  { id: 'islas', nombre: 'Mercado de las islas', idea: 'El mar es de todos: si nadie lo cuida, la pesca se agota', x0: -8.2, x1: 8.2, plats: [{ x: -4.6, y: 2.9, w: 3.6, dy: 0.2, per: 5 }, { x: 3.6, y: 3.1, w: 4 }, { x: -0.6, y: 5.5, w: 2.8, dx: 2, per: 11 }] }
 ];
 export const platEn = (p, t) => { const a = p.per ? Math.sin(t * 2 * Math.PI / p.per + (p.fase || 0)) : 0; return { x: p.x + (p.dx || 0) * a, y: p.y + (p.dy || 0) * a, w: p.w }; };
 
 export const azarDe = txt => { let h = 2166136261; for (const c of String(txt)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; };
 const sig = Math.sign, tope = (v, a, b) => Math.max(a, Math.min(b, v)), acerca = (v, a, p) => v < a ? Math.min(a, v + p) : Math.max(a, v - p);
+/* Reparte n cosas en un orden al azar que sale de la semilla: así no se repiten hasta que salieron todas */
+export function orden(n, semilla) { const az = azarDe(semilla), L = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const k = Math.floor(az() * (i + 1)); [L[i], L[k]] = [L[k], L[i]]; } return L; }
 const LUGAR = [-5, 5, -1.8, 1.8];
 
 /* gente: [{ s: lugar 0–3, pj, mio, bot, carga, brio }] · dura: segundos del asalto · semilla: igual para todos los de una arena */
-export function crearPelea({ gente, escenario = 0, dura = 45, semilla = 'x', suave = 1 }) {
-  const E = ESCENARIOS[escenario % ESCENARIOS.length], az = azarDe('choque' + semilla), choque = CHOQUES[Math.floor(az() * CHOQUES.length)];
+export function crearPelea({ gente, escenario = 0, dura = 45, semilla = 'x', suave = 1, choque: cual = -1 }) {
+  const E = ESCENARIOS[escenario % ESCENARIOS.length], az = azarDe('choque' + semilla), choque = CHOQUES[cual >= 0 ? cual % CHOQUES.length : Math.floor(az() * CHOQUES.length)];
   const u = gente.map(g => nuevo(g)), m = { u, E, escenario: escenario % ESCENARIOS.length, choque, dura, t: 0, tiros: [], ev: [], salida: [], n: 1, fin: false, suave };
   function nuevo(g) { const L = luchador(g.pj); return { s: g.s, pj: L.id, L, mio: g.mio !== false, bot: !!g.bot, x: LUGAR[g.s % 4], y: 0, vx: 0, vy: 0, dir: LUGAR[g.s % 4] < 0 ? 1 : -1, suelo: true, plat: -1, saltos: 2, dano: 0, carga: Math.min(MEGA, g.carga || 0), brio: g.brio || 1, est: 'libre', t: 0, mov: '', golpe: 0, pot: 1, tocados: new Set(), inv: 1.2, escudo: 100, kos: 0, caidas: 0, hizo: 0, racha: 0, rachaT: 0, subio: false, embistio: false, ult: -1, ultT: 0, baja: 0, freno: 0, prev: {}, pide: {} }; }
   const de = s => m.u.find(q => q.s === s);
@@ -82,7 +94,7 @@ export function crearPelea({ gente, escenario = 0, dura = 45, semilla = 'x', sua
     const racha = a.L.racha ? Math.min(3, a.racha) * a.L.racha : 0, k = a.L.fuerza * a.brio * (1 + racha) * a.pot, d = { de: a.s, dano: +(G.dano * k * (a.bot ? m.suave : 1)).toFixed(1), emp: G.emp * (0.6 + 0.4 * k), esc: G.esc * (0.6 + 0.4 * k), ang: G.ang, dir, mov: a.mov || 'tiro', mega: !!G.mega };
     if (!q.mio) { if (q.inv > 0 || q.est === 'fuera') return; m.salida.push({ a: a.s, s: q.s, n: m.n++, ...d }); a.freno = 0.06; pasa('golpe', { s: q.s, de: a.s, x: q.x, y: q.y + 0.95, v: d.emp + d.esc * q.dano / 100, dano: d.dano, mov: d.mov, mega: d.mega, dir, lejos: true }); }
     else if (!recibe(q, d)) return;
-    if (a.mio) { a.racha++; a.rachaT = 2.2; a.hizo += d.dano; if (!G.mega) a.carga = Math.min(MEGA, a.carga + d.dano * 0.62 * regla('carga')); }
+    if (a.mio) { a.racha++; a.rachaT = 2.2; a.hizo += d.dano; if (m.activo && choque.cobro) a.dano = Math.min(300, a.dano + d.dano * choque.cobro); if (!G.mega) a.carga = Math.min(MEGA, a.carga + d.dano * 0.62 * regla('carga')); }
   }
   const llega = (a, G, q) => { const [cx, cy, w, h] = G.caja, al = a.L.alcance, dx = q.x - (a.x + a.dir * cx * al), dy = q.y + 0.85 - (a.y + cy); return Math.abs(dx) < w * al / 2 + 0.42 && Math.abs(dy) < h / 2 + 0.8; };
 
@@ -96,13 +108,13 @@ export function crearPelea({ gente, escenario = 0, dura = 45, semilla = 'x', sua
     if (q.est === 'golpeado' || q.est === 'roto') { q.t -= dt; ex *= q.est === 'roto' ? 0 : 0.35; if (q.t <= 0) q.est = 'libre'; }
     if (q.est === 'escudo') { q.escudo -= 13 * dt; if (!e.escudo || !q.suelo) q.est = 'libre'; else if (nace('x') && Math.abs(ex) > 0.5) { q.est = 'esquiva'; q.t = 0.36; q.dir = sig(ex); q.vx = sig(ex) * 11; q.inv = 0.28; pasa('esquiva', { s: q.s }); } else if (q.escudo <= 0) { q.est = 'roto'; q.t = 1.5; q.escudo = 35; pasa('rompe', { s: q.s }); } ex = 0; }
     if (q.est === 'esquiva') { q.t -= dt; ex = 0; if (!q.suelo) { g *= 0.25; q.vy *= 0.94; } if (q.t <= 0) q.est = 'libre'; }
-    if (q.est === 'carga') { q.t += dt; ex = 0; if (!e.golpe || q.t >= ESPERA_CARGA + 0.5) empieza(q, q.mov, 1 + 0.6 * Math.min(1, q.t / ESPERA_CARGA)); }
+    if (q.est === 'carga') { q.t += dt; ex = 0; if (!e.golpe || q.t >= ESPERA_CARGA + 0.5) empieza(q, q.mov, 1 + 0.6 * (q.L.cargado || 1) * Math.min(1, q.t / ESPERA_CARGA)); }
     if (q.est === 'ataca') {
       const G = GOLPES[q.mov]; q.t += dt; if (q.suelo && q.mov !== 'embiste') ex = 0; else ex *= 0.8;
       if (q.mov === 'embiste') { ex = 0; if (q.t < G.act[1] && q.t > G.act[0]) { q.vx = q.dir * G.empuje * Math.sqrt(L.vel); q.vy = Math.max(q.vy, 0); g = 0; } }
       if (q.mov === 'mega') { ex = 0; q.vx *= 0.9; if (q.t < G.act[1]) { q.vy = 0; g = 0; } }
       if (q.t >= G.act[0] && q.t < G.act[1] + dt) {
-        if (G.tiro) { if (!q.hecho) { q.hecho = true; const t = { id: q.s * 1e6 + q.golpe, de: q.s, tipo: q.pj, x: q.x + q.dir * 0.8, y: q.y + 0.95, vx: q.dir * 11.5, vy: 0, t: 1.15 * Math.sqrt(L.alcance), dano: G.dano, dir: q.dir }; m.tiros.push(t); pasa('tiro', { s: q.s, ...t }); } }
+        if (G.tiro) { if (!q.hecho) { q.hecho = true; const t = { id: q.s * 1e6 + q.golpe, de: q.s, tipo: q.pj, x: q.x + q.dir * 0.8, y: q.y + 0.95, vx: q.dir * 11.5, vy: 0, t: vuelo(L), dano: G.dano, dir: q.dir, toco: L.terceros ? new Set() : null }; m.tiros.push(t); pasa('tiro', { s: q.s, ...t }); } }
         else for (const v of m.u) if (v !== q && !q.tocados.has(v.s) && llega(q, G, v)) { q.tocados.add(v.s); acierta(q, v, G, G.ambos ? sig(v.x - q.x) || q.dir : q.dir); }
       }
       if (G.sigue && q.t > G.act[1] && pide('golpe')) { if (ex || e.x) q.dir = sig(e.x) || q.dir; empieza(q, G.sigue); }
@@ -142,8 +154,9 @@ export function crearPelea({ gente, escenario = 0, dura = 45, semilla = 'x', sua
   m.de = de; m.recibe = recibe;
   m.paso = (dt, mandos = {}) => {
     if (m.fin) return; m.t += dt; const act = m.t > dura * 0.4 && m.t < dura * 0.8; if (act !== !!m.activo) { m.activo = act; pasa('choque', { on: act }); }
+    if (act && choque.alivio) for (const q of m.u) if (q.mio && q.est !== 'fuera') q.dano = Math.max(0, q.dano * (1 - choque.alivio * dt));
     for (const q of m.u) if (q.mio) cuerpo(q, mandos[q.s] || {}, dt); else if (q.freno > 0) q.freno -= dt;
-    for (const t of m.tiros) { t.t -= dt; t.x += t.vx * dt; t.y += t.vy * dt; const a = de(t.de); if (a && a.mio) for (const v of m.u) if (v !== a && v.est !== 'fuera' && v.inv <= 0 && Math.abs(v.x - t.x) < 0.75 && Math.abs(v.y + 0.85 - t.y) < 0.95) { acierta({ ...a, set freno(x) {}, mov: 'tiro', pot: 1, set racha(x) { a.racha = x; }, get racha() { return a.racha; }, set rachaT(x) { a.rachaT = x; }, set hizo(x) { a.hizo = x; }, get hizo() { return a.hizo; }, set carga(x) { a.carga = x; }, get carga() { return a.carga; } }, v, { dano: t.dano, emp: 4, esc: 5, ang: 34 }, t.dir); t.t = 0; break; } if (t.t <= 0) pasa('apaga', { x: t.x, y: t.y, tipo: t.tipo }); }
+    for (const t of m.tiros) { t.t -= dt; t.x += t.vx * dt; t.y += t.vy * dt; const a = de(t.de); if (a && a.mio) for (const v of m.u) if (v !== a && v.est !== 'fuera' && v.inv <= 0 && !(t.toco && t.toco.has(v.s)) && Math.abs(v.x - t.x) < 0.75 && Math.abs(v.y + 0.85 - t.y) < 0.95) { acierta({ ...a, set freno(x) {}, mov: 'tiro', pot: 1, set racha(x) { a.racha = x; }, get racha() { return a.racha; }, set rachaT(x) { a.rachaT = x; }, set dano(x) { a.dano = x; }, get dano() { return a.dano; }, set hizo(x) { a.hizo = x; }, get hizo() { return a.hizo; }, set carga(x) { a.carga = x; }, get carga() { return a.carga; } }, v, { dano: t.dano, emp: 4, esc: 5, ang: 34 }, t.dir); if (t.toco) { t.toco.add(v.s); continue; } t.t = 0; break; } if (t.t <= 0) pasa('apaga', { x: t.x, y: t.y, tipo: t.tipo }); }
     m.tiros = m.tiros.filter(t => t.t > 0);
     if (m.t >= dura) { m.fin = true; pasa('fin'); }
   };

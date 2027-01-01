@@ -9,7 +9,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { repartir } from '../juego/arenas.js';
-const FIG = ['dema', 'oferio', 'tica', 'subsi', 'muro', 'volta'], pts = j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos');
+const FIG = ['dema', 'oferio', 'tica', 'subsi', 'muro', 'volta', 'nopo', 'exte'], pts = j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos');
 export const JUEGO = {
   id: 'megachoque',          /* minúsculas y guiones; nunca cambiarlo con notas guardadas */
   titulo: 'Megachoque',
@@ -23,7 +23,7 @@ export const JUEGO = {
   sala: { orden: 'puntos', reloj: 'visible', adelanto: 7000, rotulo: 'Vas', valor: pts, detalle: pts,
     equipos: repartir,
     regla: 'Pelean en arenas de hasta cuatro, armadas al azar. Cada asalto empieza con preguntas: acertar carga el Megachoque, el golpe más fuerte. Nadie queda eliminado: quien sale volando regresa enseguida. Gana quien junta más puntos, y lo que más suma son los aciertos. La nota sale solo de los aciertos.',
-    podio: { dir: 'juego/podio/', figuras: FIG, nombres: { dema: 'Dema', oferio: 'Oferio', tica: 'Tica', subsi: 'Subsi', muro: 'Muro', volta: 'Volta' } } },
+    podio: { dir: 'juego/podio/', figuras: FIG, nombres: { dema: 'Dema', oferio: 'Oferio', tica: 'Tica', subsi: 'Subsi', muro: 'Muro', volta: 'Volta', nopo: 'Nopo', exte: 'Exte' } } },
   metricas: [
     { clave: 'respuesta', etiqueta: 'Tiempo de respuesta', formato: 'tiempo', orden: 'asc' },   /* solo de los aciertos; nunca toca la nota */
     { clave: 'combate', etiqueta: 'Puntos de combate', formato: 'numero', orden: 'desc' },
